@@ -42,15 +42,19 @@ The API provides cleared trades (`groupedTrades`), not an assessed forward curve
 2. falls back to a **strip leg** if no outright printed in that window. Strip legs are shown in *italics*. Baltic reports Q/Cal strips as monthly legs at the strip price, and the dashboard detects these by grouping legs that share a timestamp, price and size across consecutive months;
 3. puts Spot (the Baltic index) at the front for context.
 
-## ⚠️ Data licensing: keep the data off this repo
+## Hosted version (GitHub Pages, auto-updating)
 
-This repo is **public**. Baltic data is licensed to you/BHP and redistributing it breaches the Baltic data policy. So:
+Live at **https://mingjunko.github.io/FFA/**. The `Update Baltic data & deploy` workflow (`.github/workflows/update.yml`):
 
-- `.env` (your key) and `data/` (the pulled data) are both **git-ignored**. Don't force-add them.
-- Don't set up a GitHub Action that commits data into this repo or publishes it to GitHub Pages.
-- If GitHub Pages is enabled, the public page has **no data**. It shows an empty state, and you can **drop your local `baltic.json` onto it**. The file is read in your browser and never uploaded. "View with demo data" shows clearly-labelled synthetic numbers.
+- runs on weekdays at 13:20 UTC (after the London index publication) and 17:40 UTC (after FFA clearing), on every push, and on demand from **Actions → Run workflow**. Tick *full* to rebuild history;
+- reads `BALTIC_API_KEY` and `BALTIC_FEED_ID` from **repo secrets**;
+- restores the previous data from the live site, fetches only what's new, and deploys dashboard + data **straight to Pages**.
 
-If you want automated daily pulls in the cloud, make a **private** repo for the data, or run the fetcher on a schedule on your own machine (Windows Task Scheduler → `update.bat`).
+**Data is never committed to the repo.** It exists only in the deployed Pages site. The site is marked `noindex` with a `robots.txt` disallow, but anyone with the URL can still open it. Baltic data is licensed, so keep the link to yourself.
+
+Pages source must be set to **GitHub Actions** (Settings → Pages → Source).
+
+Locally, `.env` and `data/` are git-ignored. Don't force-add them.
 
 ## Files
 

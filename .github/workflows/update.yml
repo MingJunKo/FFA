@@ -1,0 +1,79 @@
+name: Update Baltic data & deploy
+
+# Fetches the Baltic feed and deploys dashboard + data to GitHub Pages.
+# Data goes ONLY into the Pages artifact, never committed to the repo.
+# Needs repo secrets: BALTIC_API_KEY, BALTIC_FEED_ID
+
+on:
+  schedule:
+    - cron: "20 13 * * 1-5"   # 13:20 UTC (21:20 SGT) after the London index publication
+    - cron: "40 17 * * 1-5"   # 17:40 UTC (01:40 SGT) after FFA clearing closes
+  workflow_dispatch:
+    inputs:
+      full:
+        description: "Rebuild full history (ignore previous data)"
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths-ignore: ["README.md"]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Restore previous data from the live site (for fast incremental update)
+        if: ${{ !inputs.full }}
+        run: |
+          mkdir -p data
+          curl -fsSL "https://mingjunko.github.io/FFA/data/baltic.json" -o data/baltic.json \
+            && echo "Restored previous data ($(du -h data/baltic.json | cut -f1))" \
+            || { echo "No previous data - doing a full pull"; rm -f data/baltic.json; }
+
+      - name: Fetch Baltic data
+        env:
+          BALTIC_API_KEY: ${{ secrets.BALTIC_API_KEY }}
+          BALTIC_FEED_ID: ${{ secrets.BALTIC_FEED_ID }}
+        run: |
+          if [ -z "$BALTIC_API_KEY" ] || [ -z "$BALTIC_FEED_ID" ]; then
+            echo "::warning::BALTIC_API_KEY / BALTIC_FEED_ID secrets not set - deploying dashboard without data"
+          elif [ "${{ inputs.full }}" = "true" ]; then
+            python fetch_baltic.py --full
+          else
+            python fetch_baltic.py
+          fi
+
+      - name: Assemble site
+        run: |
+          mkdir -p _site/data
+          cp index.html _site/
+          cp -r assets _site/
+          cp data/baltic.json data/baltic.js _site/data/ 2>/dev/null || true
+          touch _site/.nojekyll
+          printf "User-agent: *\nDisallow: /\n" > _site/robots.txt
+          ls -la _site _site/data
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4
