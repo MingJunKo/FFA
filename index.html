@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cape Freight Intelligence — Baltic indices & FFA</title>
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("cfi-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo"><i style="background:var(--s1)"></i><i style="background:var(--s2)"></i><i style="background:var(--s3)"></i><i style="background:var(--s4)"></i><i style="background:var(--s1)"></i><i style="background:var(--s7)"></i><i style="background:var(--s3)"></i><i style="background:var(--s8)"></i><i style="background:var(--s1)"></i></span>
+    Cape Freight Intelligence <small>Baltic indices · FFA</small>
+  </div>
+  <nav class="tabs">
+    <button class="tab active" data-v="overview">Overview</button>
+    <button class="tab" data-v="ffa">FFA</button>
+    <button class="tab" data-v="season">Seasonality</button>
+    <button class="tab" data-v="fixtures">Fixtures</button>
+  </nav>
+  <div class="spacer"></div>
+  <span class="asof" id="asof"></span>
+  <button class="btn" data-act="open" title="Load data/baltic.json or baltic.js">Load data…</button>
+  <button class="btn icon" id="themeBtn">☾ Dark</button>
+</header>
+<div id="demoBanner" class="banner hidden">DEMO MODE — synthetic data generated in your browser, not Baltic Exchange data. Load your own <code>data/baltic.json</code> to see real numbers.</div>
+<input type="file" id="filePick" accept=".json,.js" class="hidden">
+
+<!-- empty state -->
+<section id="empty" class="empty hidden">
+  <h2>No data loaded yet</h2>
+  <p>Run <code>python fetch_baltic.py</code> on your machine (it reads your Baltic API key from <code>.env</code>), then open this page from the same folder — it picks up <code>data/baltic.js</code> automatically.</p>
+  <div class="drop" id="drop">
+    <p><b>Or drop <code>baltic.json</code> here</b></p>
+    <button class="btn" data-act="open">Choose file…</button>
+    <button class="btn" data-act="demo">View with demo data</button>
+  </div>
+  <p class="note">Data never leaves your browser. Baltic data is licensed — keep it off public sites.</p>
+</section>
+
+<div id="app" class="hidden">
+  <div class="shelf">
+    <div class="f"><label>Date range</label>
+      <div class="seg" data-k="range"><button data-v="1M">1M</button><button data-v="3M">3M</button><button data-v="6M">6M</button><button data-v="YTD">YTD</button><button data-v="1Y" class="on">1Y</button><button data-v="3Y">3Y</button><button data-v="5Y">5Y</button><button data-v="ALL">All</button></div>
+    </div>
+  </div>
+
+  <main>
+    <!-- ===================== OVERVIEW ===================== -->
+    <section class="view active" id="v-overview">
+      <div class="tiles" id="tiles"></div>
+      <div class="grid" style="margin-top:12px">
+        <div class="sheet span-7">
+          <div class="sheet-h"><h3>Index trend</h3><span class="sub" id="trendSub"></span>
+            <div class="right"><div class="seg" data-k="mode"><button data-v="abs" class="on">Absolute</button><button data-v="reb">Rebased</button></div></div>
+          </div>
+          <div class="sheet-b"><div class="chips" id="idxChips"></div><div class="note" id="modeNote"></div><div id="trendChart" style="margin-top:6px"></div></div>
+        </div>
+        <div class="sheet span-5">
+          <div class="sheet-h"><h3 id="ovCurveTitle">Forward curve</h3><span class="sub">cleared FFA trades</span></div>
+          <div class="sheet-b"><div id="ovCurve"></div><div class="note">Spot = Baltic index; months = last cleared trade. Detail in the FFA tab.</div></div>
+        </div>
+        <div class="sheet span-12">
+          <div class="sheet-h"><h3>Momentum &amp; relative strength</h3><span class="sub">RS rank = 40% 1M + 30% 3M + 30% 6M return percentile across indices · Trend = price vs 20/50-day MA · click headers to sort</span></div>
+          <div class="sheet-b tbl-wrap" id="rsTable"></div>
+        </div>
+        <div class="sheet span-12">
+          <div class="sheet-h"><h3>Spreads &amp; ratios</h3><span class="sub">within selected date range</span></div>
+          <div class="sheet-b smalls" id="spreads"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== FFA ===================== -->
+    <section class="view" id="v-ffa">
+      <div id="ffaView">
+        <div class="shelf" style="margin:-14px -16px 12px;border-top:0"><div class="f"><label>Product</label><div class="seg" id="ffaSeg"></div></div></div>
+        <div class="grid">
+          <div class="sheet span-7"><div class="sheet-h"><h3 id="ffaTitle">Forward curve</h3><span class="sub" id="ffaSub"></span></div><div class="sheet-b"><div id="ffaCurve"></div></div></div>
+          <div class="sheet span-5"><div class="sheet-h"><h3 id="ffaTblTitle">Contracts</h3></div><div class="sheet-b tbl-wrap" style="--max-h:380px" id="ffaContracts"></div></div>
+          <div class="sheet span-6"><div class="sheet-h"><h3>Quarters, halves &amp; calendars</h3><span class="sub">last 14 days</span></div><div class="sheet-b tbl-wrap" style="--max-h:300px" id="ffaStrips"></div></div>
+          <div class="sheet span-6"><div class="sheet-h"><h3 id="ffaIntraTitle">Intraday averages</h3></div><div class="sheet-b tbl-wrap" style="--max-h:300px" id="ffaIntraday"></div></div>
+          <div class="sheet span-7"><div class="sheet-h"><h3>Front month vs spot</h3><span class="sub">M+1 daily VWAP vs Baltic index</span></div><div class="sheet-b"><div id="ffaFront"></div></div></div>
+          <div class="sheet span-5"><div class="sheet-h"><h3>Basis: M+1 minus spot</h3><span class="sub">positive = paper premium</span></div><div class="sheet-b"><div id="ffaBasis"></div></div></div>
+          <div class="sheet span-7"><div class="sheet-h"><h3 id="ffaVolTitle">Cleared lots per day</h3><span class="sub">by venue · strip legs counted per month</span></div><div class="sheet-b"><div id="ffaVol"></div></div></div>
+          <div class="sheet span-5"><div class="sheet-h"><h3>Total dry FFA volume (FFADV_T)</h3><span class="sub" id="ffaAdvSub"></span></div><div class="sheet-b"><div id="ffaAdv"></div></div></div>
+          <div class="sheet span-12"><div class="sheet-h"><h3 id="optTitle">Options</h3><span class="sub" id="optSub"></span></div>
+            <div class="sheet-b grid" style="padding-top:4px"><div class="span-5" id="optVol"></div><div class="span-7 tbl-wrap" style="--max-h:260px" id="optTable"></div></div></div>
+          <div class="sheet span-12"><div class="sheet-h"><h3>Trade blotter</h3><span class="sub">last 3 days, newest first</span></div><div class="sheet-b tbl-wrap" style="--max-h:360px" id="ffaBlotter"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== SEASONALITY ===================== -->
+    <section class="view" id="v-season">
+      <div class="grid">
+        <div class="sheet span-12">
+          <div class="sheet-h"><h3>Seasonality</h3><span class="sub" id="seasonSub"></span><div class="right"><label class="sub">Index</label><select class="sel" id="seasonSel"></select></div></div>
+          <div class="sheet-b"><div id="seasonChart"></div></div>
+        </div>
+        <div class="sheet span-12">
+          <div class="sheet-h"><h3>Monthly averages</h3><span class="sub">darker = higher</span></div>
+          <div class="sheet-b tbl-wrap" id="seasonTable"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== FIXTURES ===================== -->
+    <section class="view" id="v-fixtures">
+      <div class="sheet">
+        <div class="sheet-h"><h3>Baltic dry fixtures</h3><span class="sub" id="fixCount"></span>
+          <div class="right"><div class="seg" id="fixSeg"></div><input class="search" id="fixSearch" placeholder="Filter: vessel, port, charterer…"></div></div>
+        <div class="sheet-b tbl-wrap" style="--max-h:72vh" id="fixTable"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script src="assets/charts.js"></script>
+<script src="assets/demo.js"></script>
+<!-- written by fetch_baltic.py; absent on the public site (that's expected) -->
+<script src="data/baltic.js" onerror="this.remove()"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
